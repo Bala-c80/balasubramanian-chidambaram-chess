@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Run with: bash chess.sh   (keep chess4d.py in the same folder)
+
+GEMINI_API_KEY='PASTE_YOUR_KEY_HERE'
+
+set -e
+cd "$(dirname "$0")"
+
+if [ "$GEMINI_API_KEY" = "PASTE_YOUR_KEY_HERE" ]; then
+  echo "Edit chess.sh and paste your Gemini key first."; exit 1
+fi
+[ -f chess4d.py ] || { echo "chess4d.py not found in $(pwd)"; exit 1; }
+export GEMINI_API_KEY
+
+# System packages (Debian / MX Linux), only if something is missing
+if ! python3 -c "import tkinter, ensurepip" 2>/dev/null; then
+  sudo apt update
+  sudo apt install -y python3-venv python3-tk fonts-dejavu
+fi
+
+# Python packages, first run only (or after a failed install)
+if ! .venv/bin/python -c "import chess, PIL; from google import genai" 2>/dev/null; then
+  python3 -m venv .venv
+  .venv/bin/python -m pip install chess google-genai pillow
+fi
+
+exec .venv/bin/python chess4d.py
