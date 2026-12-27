@@ -16,7 +16,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageTk
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 CFG = Path.home() / ".chess4d.json"
 DEFAULTS = {"light": "#e8dcc0", "dark": "#3f6f78", "white": "#fffaf0", "black": "#2b2b36", "frame": "#5b4632", "finish": "Gloss", "images": {}}
-W, H, SQ = 640, 520, 50
+W, H, SQ = 760, 520, 50
 # 60 board themes: name, light square, dark square
 _B = """Wood e8c99b 8b5a2b;Ocean e8dcc0 3f6f78;Emerald eeeed2 769656;Marble f2f2f2 7d8597;Walnut d9b38c 5c3a21;
 Maple f3dfb8 b98548;Rosewood e6c3b0 6e2c2a;Ebony cfc6b8 33302d;Cherry f0d0b0 9c4a32;Teak e3c28f 7a5230;
@@ -287,6 +287,22 @@ class App:
                         u, v, lift = u0 + (u - u0) * t, v0 + (v - v0) * t, math.sin(math.pi * t)
                     cx, cy, unit = self.project(u, v)
                     pieces.append((cy, cx, unit, lift, p))
+        # captured pieces: each player's losses stand in a tray on that player's right
+        lost, replayed = {True: [], False: []}, chess.Board()
+        for m in b.move_stack:
+            if replayed.is_capture(m):
+                victim = (chess.Piece(chess.PAWN, not replayed.turn) if replayed.is_en_passant(m)
+                          else replayed.piece_at(m.to_square))
+                lost[victim.color].append(victim)
+            replayed.push(m)
+        for color, taken in lost.items():
+            mirror = (lambda u, v: (u, v)) if color else (lambda u, v: (8 - u, 8 - v))
+            tray = [mirror(u, v) for u, v in ((8.55, 4.1), (10.15, 4.1), (10.15, 8.4), (8.55, 8.4))]
+            cv.create_polygon(self.quad(tray), fill=self.cfg["frame"], outline="#222")
+            for n, p in enumerate(taken):
+                col, row = divmod(n, 8)
+                cx, cy, unit = self.project(*mirror(8.95 + .75 * col, 8.0 - .5 * row))
+                pieces.append((cy, cx, unit * .72, 0, p))
         for i, name in enumerate("abcdefgh"):
             for u, v, text in ((i + .5, 8.2, name), (-.2, i + .5, str(8 - i))):
                 cv.create_text(*self.project(u, v)[:2], text=text, fill="#fff", font=("Helvetica", 9, "bold"))
